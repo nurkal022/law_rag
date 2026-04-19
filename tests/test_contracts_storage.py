@@ -102,3 +102,20 @@ def test_storage_list_filters_by_type_and_status(app):
     assert len(res) == 1 and res[0].contract_type == 'sale'
     res2 = storage.list_for_user(user_id=u.id, status='ready')
     assert len(res2) == 1 and res2[0].status == 'ready'
+
+
+def test_contract_new_fields_roundtrip(app):
+    u = _user('nf@u.kz')
+    c = Contract(
+        user_id=u.id, contract_type='sale', text='T',
+        required_signers=[{'iin_bin': '850101300123', 'role': 'seller', 'status': 'pending'}],
+        signed_hash='abc123',
+        pkcs7_envelopes=[],
+        blockchain_tx=None,
+    )
+    c.update_hash(); db.session.add(c); db.session.commit()
+    r = Contract.query.get(c.id)
+    assert r.required_signers[0]['iin_bin'] == '850101300123'
+    assert r.signed_hash == 'abc123'
+    assert r.pkcs7_envelopes == []
+    assert r.blockchain_tx is None

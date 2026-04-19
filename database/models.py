@@ -57,6 +57,10 @@ class Contract(db.Model):
     hash_sha256 = db.Column(db.String(64))
     source = db.Column(db.String(20))  # generated / uploaded
     analysis = db.Column(db.JSON)
+    required_signers = db.Column(db.JSON)
+    signed_hash = db.Column(db.String(64))
+    pkcs7_envelopes = db.Column(db.JSON)
+    blockchain_tx = db.Column(db.JSON)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
@@ -87,6 +91,12 @@ class Contract(db.Model):
             d['analysis'] = self.analysis
         else:
             d['preview'] = (self.text or '')[:240]
+        d.update({
+            'required_signers': self.required_signers,
+            'signed_hash': self.signed_hash,
+            'pkcs7_envelopes': self.pkcs7_envelopes if include_text else None,
+            'blockchain_tx': self.blockchain_tx,
+        })
         return d
 
 
@@ -330,8 +340,9 @@ class DatabaseManager:
         if not hasattr(self, '_database_initialized'):
             with self.app.app_context():
                 from sqlalchemy import text
-                db.session.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
-                db.session.commit()
+                if db.engine.dialect.name == 'postgresql':
+                    db.session.execute(text("CREATE EXTENSION IF NOT EXISTS vector"))
+                    db.session.commit()
                 db.create_all()
                 self._database_initialized = True
                 # Проверяем нужно ли загружать документы
