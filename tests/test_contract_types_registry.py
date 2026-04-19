@@ -29,3 +29,28 @@ def test_all_types_info_matches_legacy_shape():
     for k in ('id', 'name_ru', 'name_kz', 'name_en', 'icon',
               'description_ru', 'description_kz', 'description_en'):
         assert k in sample
+
+
+from contracts.templates import ContractTemplates
+
+
+def test_legacy_contracttemplates_api_still_works():
+    t = ContractTemplates()
+    types = t.get_all_types()
+    assert any(x['id'] == 'sale' for x in types)
+    fields = t.get_fields('sale')
+    # Common fields from base are included
+    assert len(fields) > 5
+    sections = t.get_sections('sale')
+    assert len(sections) > 3
+    info = t.get_type_info('sale')
+    assert info['id'] == 'sale' and 'legal_basis' in info
+    prompt = t.get_prompt_template('sale', 'ru')
+    assert 'договор' in prompt.lower() or 'сатып' in prompt.lower()
+
+
+def test_legacy_unknown_type_raises_valueerror():
+    import pytest
+    t = ContractTemplates()
+    with pytest.raises(ValueError):
+        t.get_fields('zzz')
