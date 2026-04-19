@@ -1,15 +1,48 @@
 {% extends "base.html" %}
 {% block title %}Регистрация — LawVision{% endblock %}
+{% block nav_hidden %}1{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">{% endblock %}
 {% block content %}
-<div class="container" style="max-width:400px;margin-top:4rem">
-  <h3>Регистрация</h3>
-  {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
-  <form method="post">
-    <input class="form-control mb-2" name="name" placeholder="Имя">
-    <input class="form-control mb-2" name="email" type="email" placeholder="Email" required>
-    <input class="form-control mb-2" name="password" type="password" placeholder="Пароль (мин. 6)" required minlength="6">
-    <button class="btn btn-primary w-100">Создать аккаунт</button>
-  </form>
-  <p class="mt-3 text-muted">Уже есть аккаунт? <a href="{{ url_for('auth.login') }}">Войти</a></p>
+<div class="auth-wrap">
+  <div class="auth-form-side">
+    <div class="auth-form-card">
+      <h2>Создайте аккаунт</h2>
+      <p class="subtitle">Бесплатный доступ к генератору и анализатору договоров</p>
+      {% if error %}
+      <div class="auth-error"><i class="fas fa-exclamation-circle mt-1"></i><div>{{ error }}</div></div>
+      {% endif %}
+      <form method="post" autocomplete="on">
+        <div class="auth-field">
+          <i class="fas fa-user"></i>
+          <input name="name" placeholder="Ваше имя" autofocus autocomplete="name">
+        </div>
+        <div class="auth-field">
+          <i class="fas fa-envelope"></i>
+          <input name="email" type="email" placeholder="email@domain.kz" required autocomplete="email">
+        </div>
+        <div class="auth-field">
+          <i class="fas fa-lock"></i>
+          <input name="password" type="password" placeholder="Пароль (мин. 6 символов)" minlength="6" required autocomplete="new-password">
+        </div>
+        <button class="auth-btn" type="submit">Создать аккаунт</button>
+      </form>
+      <div class="auth-alt">Уже есть аккаунт? <a href="{{ url_for('auth.login') }}">Войти</a></div>
+    </div>
+  </div>
+  <div class="auth-hero-side">
+    <div class="auth-hero-content">
+      <div class="auth-hero-logo">
+        <img src="{{ url_for('static', filename='logo-icon.png') }}" alt="LawVision">
+        LawVision
+      </div>
+      <h1>Ваш юрист на ИИ — всегда под рукой</h1>
+      <p class="tagline">Генерируйте договоры, находите риски и готовьтесь к смарт-контрактам.</p>
+      <ul class="features">
+        <li><span class="feature-icon"><i class="fas fa-check"></i></span>9 типов договоров по законам РК</li>
+        <li><span class="feature-icon"><i class="fas fa-check"></i></span>Анализ и рекомендации от ИИ</li>
+        <li><span class="feature-icon"><i class="fas fa-check"></i></span>Подготовлено к смарт-контрактам</li>
+      </ul>
+    </div>
+  </div>
 </div>
 {% endblock %}

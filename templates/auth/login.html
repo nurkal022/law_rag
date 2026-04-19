@@ -1,14 +1,44 @@
 {% extends "base.html" %}
 {% block title %}Вход — LawVision{% endblock %}
+{% block nav_hidden %}1{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">{% endblock %}
 {% block content %}
-<div class="container" style="max-width:400px;margin-top:4rem">
-  <h3>Войти</h3>
-  {% if error %}<div class="alert alert-danger">{{ error }}</div>{% endif %}
-  <form method="post">
-    <input class="form-control mb-2" name="email" type="email" placeholder="Email" required>
-    <input class="form-control mb-2" name="password" type="password" placeholder="Пароль" required>
-    <button class="btn btn-primary w-100">Войти</button>
-  </form>
-  <p class="mt-3 text-muted">Нет аккаунта? <a href="{{ url_for('auth.register') }}">Регистрация</a></p>
+<div class="auth-wrap">
+  <div class="auth-form-side">
+    <div class="auth-form-card">
+      <h2>С возвращением</h2>
+      <p class="subtitle">Войдите, чтобы продолжить работу с договорами</p>
+      {% if error %}
+      <div class="auth-error"><i class="fas fa-exclamation-circle mt-1"></i><div>{{ error }}</div></div>
+      {% endif %}
+      <form method="post" autocomplete="on">
+        <div class="auth-field">
+          <i class="fas fa-envelope"></i>
+          <input name="email" type="email" placeholder="email@domain.kz" required autofocus autocomplete="email">
+        </div>
+        <div class="auth-field">
+          <i class="fas fa-lock"></i>
+          <input name="password" type="password" placeholder="Пароль" required autocomplete="current-password">
+        </div>
+        <button class="auth-btn" type="submit">Войти</button>
+      </form>
+      <div class="auth-alt">Нет аккаунта? <a href="{{ url_for('auth.register') }}">Зарегистрируйтесь</a></div>
+    </div>
+  </div>
+  <div class="auth-hero-side">
+    <div class="auth-hero-content">
+      <div class="auth-hero-logo">
+        <img src="{{ url_for('static', filename='logo-icon.png') }}" alt="LawVision">
+        LawVision
+      </div>
+      <h1>Правовая платформа для юристов Казахстана</h1>
+      <p class="tagline">ИИ-ассистент для генерации, анализа и хранения договоров по нормам РК.</p>
+      <ul class="features">
+        <li><span class="feature-icon"><i class="fas fa-check"></i></span>Генерация 9 типов договоров по ГК РК</li>
+        <li><span class="feature-icon"><i class="fas fa-check"></i></span>Анализ рисков и соответствия законодательству</li>
+        <li><span class="feature-icon"><i class="fas fa-check"></i></span>История договоров в личном кабинете</li>
+      </ul>
+    </div>
+  </div>
 </div>
 {% endblock %}

@@ -395,6 +395,8 @@
     </script>
 </head>
 <body>
+    {% block nav_hidden %}{% endblock %}
+    {% if not self.nav_hidden() %}
     <nav class="navbar navbar-expand-lg">
         <div class="container">
             <a class="navbar-brand" href="/">
@@ -418,9 +420,29 @@
                     <span class="lang-option" data-lang="kz" onclick="I18n.switchLanguage('kz')">QZ</span>
                     <span class="lang-option" data-lang="en" onclick="I18n.switchLanguage('en')">EN</span>
                 </div>
+                <ul class="navbar-nav ms-2 align-items-center">
+                {% if current_user.is_authenticated %}
+                  <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle d-flex align-items-center gap-2" data-bs-toggle="dropdown" href="#" role="button" aria-expanded="false">
+                      <span class="user-avatar" style="width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--primary,#4f6ef7),var(--accent,#6366f1));color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:0.8125rem;font-weight:700">{{ (current_user.name or current_user.email)[0]|upper }}</span>
+                      <span class="d-none d-lg-inline" style="font-size:0.9375rem">{{ current_user.name or current_user.email }}</span>
+                    </a>
+                    <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+                      <li><a class="dropdown-item" href="{{ url_for('contracts_page') }}#myTab"><i class="fas fa-folder-open me-2 text-primary"></i>Мои договоры</a></li>
+                      <li><a class="dropdown-item" href="{{ url_for('auth.profile') }}"><i class="fas fa-user me-2 text-primary"></i>Профиль</a></li>
+                      <li><hr class="dropdown-divider"></li>
+                      <li><a class="dropdown-item" href="{{ url_for('auth.logout') }}"><i class="fas fa-sign-out-alt me-2"></i>Выйти</a></li>
+                    </ul>
+                  </li>
+                {% else %}
+                  <li class="nav-item"><a class="nav-link" href="{{ url_for('auth.login') }}">Войти</a></li>
+                  <li class="nav-item"><a class="btn btn-primary btn-sm ms-lg-2 my-1" href="{{ url_for('auth.register') }}" style="border-radius:8px;padding:0.375rem 1rem">Регистрация</a></li>
+                {% endif %}
+                </ul>
             </div>
         </div>
     </nav>
+    {% endif %}
 
     {% block hero %}{% endblock %}
 
