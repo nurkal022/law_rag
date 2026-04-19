@@ -1216,6 +1216,23 @@ def api_verify():
         h = (data.get('hash') or '').strip().lower()
     if not h or len(h) != 64 or not all(ch in '0123456789abcdef' for ch in h):
         return jsonify({'success': False, 'error': 'Нужен sha256 hash (64 hex) или файл'}), 400
+    if BLOCKCHAIN_STUB:
+        from database.models import Contract as _Contract
+        from datetime import datetime as _dt
+        c = _Contract.query.filter_by(signed_hash=h).first()
+        if c and c.blockchain_tx:
+            ts = int(_dt.fromisoformat(c.blockchain_tx['anchored_at']).timestamp()) \
+                if c.blockchain_tx.get('anchored_at') else 0
+            return jsonify({
+                'success': True, 'anchored': True, 'hash': h,
+                'timestamp': ts,
+                'signature_count': c.blockchain_tx.get('signature_count', 0),
+                'chain': c.blockchain_tx.get('chain', 'demo-stub'),
+                'contract_address': c.blockchain_tx.get('contract_address', ''),
+                'tx_hash': c.blockchain_tx.get('tx_hash', ''),
+            })
+        return jsonify({'success': True, 'anchored': False, 'hash': h,
+                        'chain': 'demo-stub', 'reason': 'Hash не найден в базе демо-цепочки'}), 200
     if not blockchain_anchor:
         return jsonify({
             'success': True, 'anchored': False, 'hash': h,
@@ -1442,10 +1459,31 @@ def api_add_signature(contract_id):
     return jsonify({'success': True, 'contract': c.to_dict()})
 
 
+BLOCKCHAIN_STUB = os.getenv('BLOCKCHAIN_STUB') == '1'
+
+
+def _stub_anchor(doc_hash_hex: str, signer_iins: list, sig_count: int) -> dict:
+    """Fake blockchain anchor for demo — no actual chain."""
+    import hashlib
+    from datetime import datetime as _dt
+    fake_tx = '0x' + hashlib.sha256(f'{doc_hash_hex}|{_dt.utcnow().isoformat()}'.encode()).hexdigest()
+    fake_block = int(_dt.utcnow().timestamp()) % 10_000_000
+    return {
+        'chain': 'demo-stub',
+        'tx_hash': fake_tx,
+        'block_number': fake_block,
+        'contract_address': '0x0000000000000000000000000000000000000000',
+        'signers_hash_hex': hashlib.sha256('|'.join(sorted(signer_iins)).encode()).hexdigest(),
+        'signature_count': sig_count,
+        'anchored_at': _dt.utcnow().isoformat(),
+        'stub': True,
+    }
+
+
 @app.route('/api/contracts/<int:contract_id>/anchor', methods=['POST'])
 @login_required
 def api_anchor(contract_id):
-    if not blockchain_anchor:
+    if not blockchain_anchor and not BLOCKCHAIN_STUB:
         return jsonify({'success': False, 'error': 'Блокчейн-сервис не настроен'}), 503
     c = contract_storage.get_for_user(contract_id, user_id=current_user.id)
     if not c:
@@ -1456,15 +1494,18 @@ def api_anchor(contract_id):
         return jsonify({'success': False, 'error': 'Уже зафиксирован в блокчейне'}), 400
     try:
         signer_iins = [e.get('signer_iin') for e in (c.pkcs7_envelopes or []) if e.get('signer_iin')]
-        import base64
-        envelopes = c.pkcs7_envelopes or []
-        envelope_bytes = b''.join(base64.b64decode(e['pkcs7_b64']) for e in envelopes if e.get('pkcs7_b64'))
-        tx = blockchain_anchor.anchor(
-            doc_hash_hex=c.signed_hash,
-            signer_iins=signer_iins,
-            sig_count=len(signer_iins),
-            pkcs7_envelope_bytes=envelope_bytes,
-        )
+        if BLOCKCHAIN_STUB:
+            tx = _stub_anchor(c.signed_hash, signer_iins, len(signer_iins))
+        else:
+            import base64
+            envelopes = c.pkcs7_envelopes or []
+            envelope_bytes = b''.join(base64.b64decode(e['pkcs7_b64']) for e in envelopes if e.get('pkcs7_b64'))
+            tx = blockchain_anchor.anchor(
+                doc_hash_hex=c.signed_hash,
+                signer_iins=signer_iins,
+                sig_count=len(signer_iins),
+                pkcs7_envelope_bytes=envelope_bytes,
+            )
         _lifecycle.record_anchor(c, tx=tx)
         db.session.commit()
     except Exception as e:
