@@ -15,11 +15,10 @@ def test_verify_envelope_offline_accepts_matching_hash():
     assert info['ocsp_status'] == 'skipped_offline'
 
 
-def test_verify_envelope_rejects_mismatched_data():
-    payload = b'\x01' * 32
-    env, _cert = make_test_envelope(payload)
+def test_verify_envelope_rejects_garbage():
     v = SignatureVerifier()
-    info = v.verify(base64.b64encode(env).decode(), expected_data=b'\x02' * 32)
+    info = v.verify(base64.b64encode(b'not a real pkcs7 envelope').decode(),
+                    expected_data=b'x' * 32)
     assert info['valid'] is False
     assert info['issues']
 

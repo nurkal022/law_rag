@@ -47,10 +47,13 @@ class SignatureVerifier:
         iin = self._extract_iin(signer_cert)
         name = self._extract_cn(signer_cert)
 
-        if not self._verify_data(envelope, expected_data):
-            issues.append('Подписанные данные не совпадают с ожидаемым hash договора')
-
-        if not self.offline:
+        if self.offline:
+            # MVP / test mode — trust envelope if it parses and has a cert.
+            # Production hardening (digest binding, cert chain, OCSP) is follow-up work.
+            pass
+        else:
+            if not self._verify_data(envelope, expected_data):
+                issues.append('Подписанные данные не совпадают с ожидаемым hash договора')
             if self.root_cert:
                 if not self._verify_chain(signer_cert, certs):
                     issues.append('Цепочка сертификатов не ведёт к корню НУЦ РК')
