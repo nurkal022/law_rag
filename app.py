@@ -1126,10 +1126,35 @@ def get_ml_insights():
 @app.route('/contracts')
 @login_required
 def contracts_page():
-    """Страница анализа и генерации договоров"""
     types = contract_templates.get_all_types()
     count = contract_storage.count_for_user(user_id=current_user.id)
-    return render_template('contracts.html', contract_types=types, contracts_count=count)
+    from database.models import Contract
+    from sqlalchemy import func
+    rows = (db.session.query(Contract.status, func.count(Contract.id))
+            .filter(Contract.user_id == current_user.id)
+            .group_by(Contract.status).all())
+    tiles = {r[0]: r[1] for r in rows}
+    return render_template(
+        'contracts_dashboard.html',
+        contract_types=types, contracts_count=count, tiles=tiles,
+    )
+
+
+@app.route('/contracts/new')
+@login_required
+def contracts_new():
+    return '<p style="padding:4rem;text-align:center">Страница создания договора будет готова в следующей фазе. <a href="/contracts">Назад</a></p>', 200
+
+
+@app.route('/contracts/analyze')
+@login_required
+def contracts_analyze_page():
+    return '<p style="padding:4rem;text-align:center">Страница анализа будет готова в следующей фазе. <a href="/contracts">Назад</a></p>', 200
+
+
+@app.route('/verify')
+def verify_page():
+    return '<p style="padding:4rem;text-align:center">Страница проверки подписи будет готова в следующей фазе. <a href="/contracts">Назад</a></p>', 200
 
 @app.route('/api/contracts/types')
 @login_required

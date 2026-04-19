@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Договоры — LawVision{% endblock %}
+{% block nav_contracts %}active{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/contracts.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+{% endblock %}
+{% block content %}
+<div class="dashboard">
+  <div class="mvp-banner">
+    <i class="fas fa-flask"></i>
+    <div>
+      <strong>Бета-режим.</strong> Подписание ЭЦП и блокчейн-фиксация в стадии тестирования. Не используйте для реальных юридических операций.
+    </div>
+    <button class="mvp-close" onclick="this.parentElement.style.display='none'" aria-label="Закрыть">&times;</button>
+  </div>
+
+  <div class="dashboard-head">
+    <h1 data-i18n="contracts.title">Договоры</h1>
+    <p class="muted">Создавайте, анализируйте, подписывайте ЭЦП и фиксируйте в блокчейне</p>
+  </div>
+
+  <div class="cta-grid">
+    <a class="cta-card" href="{{ url_for('contracts_new') }}">
+      <span class="cta-icon primary"><i class="fas fa-wand-magic-sparkles"></i></span>
+      <div>
+        <div class="cta-title">Создать договор</div>
+        <div class="cta-sub">9 типов по законодательству РК</div>
+      </div>
+    </a>
+    <a class="cta-card" href="{{ url_for('contracts_analyze_page') }}">
+      <span class="cta-icon accent"><i class="fas fa-search"></i></span>
+      <div>
+        <div class="cta-title">Проанализировать</div>
+        <div class="cta-sub">Риски и соответствие нормам РК</div>
+      </div>
+    </a>
+    <a class="cta-card" href="{{ url_for('verify_page') }}">
+      <span class="cta-icon success"><i class="fas fa-shield-halved"></i></span>
+      <div>
+        <div class="cta-title">Проверить подпись</div>
+        <div class="cta-sub">По hash или файлу — публично</div>
+      </div>
+    </a>
+  </div>
+
+  <div class="status-tiles">
+    <button class="tile" data-filter="draft"><span class="num">{{ tiles.get('draft', 0) }}</span><span>Черновики</span></button>
+    <button class="tile" data-filter="ready_to_sign"><span class="num">{{ (tiles.get('ready_to_sign', 0) + tiles.get('partially_signed', 0)) }}</span><span>Ждут подписи</span></button>
+    <button class="tile" data-filter="signed"><span class="num">{{ tiles.get('signed', 0) }}</span><span>Подписаны</span></button>
+    <button class="tile" data-filter="on_chain"><span class="num">{{ tiles.get('on_chain', 0) }}</span><span>В блокчейне</span></button>
+  </div>
+
+  <div class="list-head d-flex justify-content-between align-items-center mb-3">
+    <h5 class="m-0">Мои договоры</h5>
+    <div class="d-flex gap-2">
+      <select id="dash-filter-type" class="form-select form-select-sm" style="max-width:200px">
+        <option value="">Все типы</option>
+        {% for t in contract_types %}<option value="{{ t.id }}">{{ t.name_ru }}</option>{% endfor %}
+      </select>
+      <select id="dash-filter-status" class="form-select form-select-sm" style="max-width:180px">
+        <option value="">Любой статус</option>
+        <option value="draft">Черновик</option>
+        <option value="ready_to_sign">Ждёт подписи</option>
+        <option value="partially_signed">Частично подписан</option>
+        <option value="signed">Подписан</option>
+        <option value="on_chain">В блокчейне</option>
+        <option value="cancelled">Отменён</option>
+      </select>
+    </div>
+  </div>
+
+  <div id="dash-grid" class="my-grid"></div>
+  <div id="dash-empty" style="display:none" class="text-center py-5">
+    <div style="font-size:3rem;color:var(--text-secondary,#94a3b8);margin-bottom:1rem"><i class="fas fa-folder-open"></i></div>
+    <p class="text-muted mb-3">Ещё нет договоров</p>
+    <a href="{{ url_for('contracts_new') }}" class="btn btn-primary btn-sm"><i class="fas fa-plus me-1"></i>Создать первый</a>
+  </div>
+</div>
+
+<div class="toast-stack" id="toast-stack"></div>
+{% endblock %}
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/contracts.js') }}"></script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

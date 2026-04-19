@@ -1,0 +1,57 @@
+.dashboard { max-width: 1200px; margin: 0 auto; padding: 1rem 0 3rem; }
+
+.mvp-banner {
+  display: flex; gap: 0.75rem; align-items: flex-start;
+  background: linear-gradient(135deg, #fffbeb, #fef3c7);
+  border: 1px solid #fcd34d; border-radius: 12px;
+  padding: 0.875rem 1.125rem; margin-bottom: 1.5rem;
+  font-size: 0.875rem; color: #78350f;
+}
+.mvp-banner i { color: #d97706; font-size: 1.125rem; margin-top: 2px; }
+.mvp-banner .mvp-close { margin-left: auto; background: none; border: none; font-size: 1.25rem; color: #92400e; cursor: pointer; line-height: 1; }
+
+.dashboard-head { margin-bottom: 1.75rem; }
+.dashboard-head h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.015em; margin: 0 0 0.25rem; }
+.dashboard-head .muted { color: var(--text-secondary, #64748b); font-size: 0.9375rem; margin: 0; }
+
+.cta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-bottom: 1.75rem; }
+.cta-card {
+  display: flex; gap: 1rem; align-items: center;
+  background: #fff; border: 1px solid var(--border, #e2e8f0); border-radius: 16px;
+  padding: 1.25rem; text-decoration: none; color: inherit;
+  transition: transform 0.15s, box-shadow 0.18s, border-color 0.18s;
+}
+.cta-card:hover { transform: translateY(-2px); box-shadow: 0 12px 28px rgba(15,23,42,0.07); border-color: var(--primary, #4f6ef7); color: inherit; }
+.cta-icon {
+  width: 54px; height: 54px; border-radius: 14px;
+  display: inline-flex; align-items: center; justify-content: center; font-size: 1.375rem; flex-shrink: 0;
+}
+.cta-icon.primary { background: linear-gradient(135deg, rgba(79,110,247,0.14), rgba(79,110,247,0.04)); color: var(--primary, #4f6ef7); }
+.cta-icon.accent { background: linear-gradient(135deg, rgba(212,149,43,0.14), rgba(212,149,43,0.04)); color: var(--accent, #d4952b); }
+.cta-icon.success { background: linear-gradient(135deg, rgba(22,163,74,0.14), rgba(22,163,74,0.04)); color: #16a34a; }
+.cta-title { font-weight: 700; font-size: 1rem; line-height: 1.25; margin-bottom: 0.125rem; }
+.cta-sub { font-size: 0.8125rem; color: var(--text-secondary, #64748b); }
+
+.status-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; margin-bottom: 1.75rem; }
+.tile {
+  background: #fff; border: 1px solid var(--border, #e2e8f0); border-radius: 12px;
+  padding: 0.875rem 1rem; text-align: left; cursor: pointer;
+  display: flex; flex-direction: column; gap: 0.25rem;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  font-size: 0.8125rem; color: var(--text-secondary, #64748b);
+}
+.tile:hover { border-color: var(--primary, #4f6ef7); }
+.tile.active { border-color: var(--primary, #4f6ef7); background: rgba(79,110,247,0.04); color: var(--text, #0f172a); }
+.tile .num { font-size: 1.5rem; font-weight: 700; color: var(--text, #0f172a); letter-spacing: -0.01em; }
+
+.list-head h5 { font-size: 1rem; font-weight: 700; }
+
+/* Status badges for new statuses (extend existing) */
+.status-ready_to_sign { background: #fef3c7; color: #92400e; }
+.status-partially_signed { background: #e0e7ff; color: #3730a3; }
+.status-on_chain { background: linear-gradient(135deg, rgba(79,110,247,0.14), rgba(22,163,74,0.14)); color: #1e40af; }
+
+@media (max-width: 900px) {
+  .cta-grid { grid-template-columns: 1fr; }
+  .status-tiles { grid-template-columns: repeat(2, 1fr); }
+}
