@@ -81,10 +81,17 @@ contract_storage = ContractStorage()
 _lifecycle = ContractLifecycle()
 
 from contracts.signature_verifier import SignatureVerifier
+from contracts.blockchain import BlockchainAnchor
 
 _sig_verifier = SignatureVerifier(
     root_cert_path=os.path.join(app.root_path, 'static', 'certs', 'nuc_rk_root.cer')
 )
+
+blockchain_anchor = BlockchainAnchor.from_env()
+if blockchain_anchor:
+    print(f'⛓  Blockchain anchor ready on {blockchain_anchor.chain_name}')
+else:
+    print('ℹ  Blockchain anchor disabled (set BLOCKCHAIN_RPC_URL, BLOCKCHAIN_PRIVATE_KEY, CONTRACT_ANCHOR_ADDRESS to enable)')
 
 
 def _derive_signers_from_parties(parties):
@@ -1402,6 +1409,36 @@ def api_add_signature(contract_id):
         db.session.commit()
     except InvalidTransition as e:
         return jsonify({'success': False, 'error': str(e)}), 400
+    return jsonify({'success': True, 'contract': c.to_dict()})
+
+
+@app.route('/api/contracts/<int:contract_id>/anchor', methods=['POST'])
+@login_required
+def api_anchor(contract_id):
+    if not blockchain_anchor:
+        return jsonify({'success': False, 'error': 'Блокчейн-сервис не настроен'}), 503
+    c = contract_storage.get_for_user(contract_id, user_id=current_user.id)
+    if not c:
+        return jsonify({'success': False, 'error': 'Не найден'}), 404
+    if c.status != 'signed':
+        return jsonify({'success': False, 'error': 'Договор должен быть подписан всеми сторонами'}), 400
+    if c.blockchain_tx:
+        return jsonify({'success': False, 'error': 'Уже зафиксирован в блокчейне'}), 400
+    try:
+        signer_iins = [e.get('signer_iin') for e in (c.pkcs7_envelopes or []) if e.get('signer_iin')]
+        import base64
+        envelopes = c.pkcs7_envelopes or []
+        envelope_bytes = b''.join(base64.b64decode(e['pkcs7_b64']) for e in envelopes if e.get('pkcs7_b64'))
+        tx = blockchain_anchor.anchor(
+            doc_hash_hex=c.signed_hash,
+            signer_iins=signer_iins,
+            sig_count=len(signer_iins),
+            pkcs7_envelope_bytes=envelope_bytes,
+        )
+        _lifecycle.record_anchor(c, tx=tx)
+        db.session.commit()
+    except Exception as e:
+        return jsonify({'success': False, 'error': f'Ошибка блокчейна: {e}'}), 500
     return jsonify({'success': True, 'contract': c.to_dict()})
 
 

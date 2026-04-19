@@ -1,0 +1,50 @@
+[
+  {
+    "anonymous": false,
+    "type": "event",
+    "name": "Anchored",
+    "inputs": [
+      {"indexed": true, "name": "docHash", "type": "bytes32"},
+      {"indexed": true, "name": "by", "type": "address"},
+      {"indexed": false, "name": "when", "type": "uint256"},
+      {"indexed": false, "name": "signatures", "type": "uint8"}
+    ]
+  },
+  {
+    "type": "function",
+    "stateMutability": "nonpayable",
+    "name": "anchor",
+    "inputs": [
+      {"name": "docHash", "type": "bytes32"},
+      {"name": "signersHash", "type": "bytes32"},
+      {"name": "signatureCount", "type": "uint8"},
+      {"name": "pkcs7Hash", "type": "bytes32"}
+    ],
+    "outputs": []
+  },
+  {
+    "type": "function",
+    "stateMutability": "view",
+    "name": "verify",
+    "inputs": [{"name": "docHash", "type": "bytes32"}],
+    "outputs": [
+      {"name": "exists", "type": "bool"},
+      {"name": "when", "type": "uint256"},
+      {"name": "sigs", "type": "uint8"}
+    ]
+  },
+  {
+    "type": "function",
+    "stateMutability": "view",
+    "name": "anchors",
+    "inputs": [{"name": "", "type": "bytes32"}],
+    "outputs": [
+      {"name": "docHash", "type": "bytes32"},
+      {"name": "timestamp", "type": "uint256"},
+      {"name": "signersHash", "type": "bytes32"},
+      {"name": "signatureCount", "type": "uint8"},
+      {"name": "pkcs7Hash", "type": "bytes32"},
+      {"name": "recorder", "type": "address"}
+    ]
+  }
+]
