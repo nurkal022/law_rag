@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}Новый договор — LawVision{% endblock %}
+{% block nav_contracts %}active{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/contracts.css') }}">{% endblock %}
+{% block content %}
+<div class="contracts-page" style="max-width:1200px;margin:0 auto;padding:1rem 0 3rem">
+  <div class="d-flex align-items-center gap-2 mb-3" style="font-size:0.8125rem;color:var(--text-secondary,#64748b)">
+    <a href="{{ url_for('contracts_page') }}" style="color:inherit;text-decoration:none"><i class="fas fa-arrow-left"></i> Договоры</a>
+    <span>/</span><strong style="color:var(--text,#0f172a)">Новый договор</strong>
+  </div>
+
+  <div id="wiz-step-1">
+    <div class="catalog-header">
+      <h5>Выберите тип договора</h5>
+      <p>9 типов по законодательству Республики Казахстан</p>
+    </div>
+    <div class="type-grid">
+      {% for t in contract_types %}
+      <div class="type-card" data-type="{{ t.id }}" onclick="wizSelectType('{{ t.id }}')">
+        <div class="type-icon"><i class="fas {{ t.icon }}"></i></div>
+        <div class="type-name">{{ t.name_ru }}</div>
+        <div class="type-desc">{{ t.description_ru }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div id="wiz-step-2" style="display:none">
+    <div class="form-head">
+      <div class="selected-type">
+        <span class="icon-wrap"><i class="fas" id="wiz-selected-icon"></i></span>
+        <div>
+          <div class="meta-name" id="wiz-selected-name"></div>
+          <div class="meta-legal" id="wiz-selected-legal"></div>
+        </div>
+      </div>
+      <div class="d-flex gap-2 align-items-center">
+        <select id="wiz-language" class="form-select form-select-sm" style="width:auto">
+          <option value="ru">Русский</option>
+          <option value="kz">Қазақша</option>
+        </select>
+        <button class="btn btn-outline-secondary btn-sm" onclick="wizBackToCatalog()"><i class="fas fa-arrow-left me-1"></i>Назад</button>
+      </div>
+    </div>
+    <div class="form-card">
+      <form id="wiz-form" class="contract-form">
+        <fieldset class="form-section"><legend>Стороны договора</legend><div class="row" id="wiz-fields-parties"></div></fieldset>
+        <fieldset class="form-section"><legend>Основные условия</legend><div class="row" id="wiz-fields-main"></div></fieldset>
+        <fieldset class="form-section"><legend>Дополнительно</legend>
+          <div class="mb-1"><label class="form-label">Дополнительные условия</label>
+            <textarea class="form-control" name="additional_terms" rows="3" placeholder="Необязательные дополнительные условия..."></textarea>
+          </div>
+        </fieldset>
+        <div class="form-submit-row">
+          <button type="button" class="btn btn-primary" onclick="wizGenerate()"><i class="fas fa-wand-magic-sparkles me-2"></i>Сгенерировать договор</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="wiz-step-3" style="display:none">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h5 class="m-0">Готовый документ</h5>
+      <div class="d-flex gap-2">
+        <button class="btn btn-outline-secondary btn-sm" onclick="wizRegenerate()"><i class="fas fa-arrows-rotate me-1"></i>Перегенерировать</button>
+        <button class="btn btn-primary btn-sm" onclick="wizOpenWorkspace()"><i class="fas fa-folder-open me-1"></i>Открыть в workspace</button>
+      </div>
+    </div>
+    <div class="a4-wrap"><div id="wiz-result" class="a4-card md-rendered"></div></div>
+  </div>
+
+  <div id="wiz-skeleton" class="a4-wrap mt-3" style="display:none">
+    <div class="a4-card">
+      <div class="skeleton skeleton-line long"></div>
+      <div class="skeleton skeleton-line" style="width:85%"></div>
+      <div class="skeleton skeleton-line long"></div>
+      <div class="skeleton skeleton-line short"></div>
+      <div class="skeleton skeleton-line long"></div>
+    </div>
+  </div>
+</div>
+<div class="toast-stack" id="toast-stack"></div>
+{% endblock %}
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="{{ url_for('static', filename='js/contracts.js') }}"></script>
+<script>
+let wizType = null, wizFields = [], wizContractId = null, wizText = '';
+
+function wizSelectType(id) {
+  wizType = id;
+  document.querySelectorAll('.type-card').forEach(c => c.classList.toggle('selected', c.dataset.type === id));
+  fetch(`/api/contracts/fields/${id}`).then(r => r.json()).then(d => {
+    if (!d.success) return;
+    wizFields = d.fields;
+    document.getElementById('wiz-selected-name').textContent = d.type_info.name_ru;
+    document.getElementById('wiz-selected-legal').textContent = d.type_info.legal_basis || '';
+    const icon = document.querySelector(`.type-card[data-type="${id}"] .type-icon i`)?.className || 'fas fa-file-contract';
+    document.getElementById('wiz-selected-icon').className = icon;
+    renderWizFields(d.fields);
+    document.getElementById('wiz-step-1').style.display = 'none';
+    document.getElementById('wiz-step-2').style.display = 'block';
+    window.scrollTo({top: 0, behavior: 'smooth'});
+  });
+}
+
+function renderWizFields(fields) {
+  const parties = document.getElementById('wiz-fields-parties');
+  const main = document.getElementById('wiz-fields-main');
+  parties.innerHTML = ''; main.innerHTML = '';
+  fields.forEach(f => {
+    const target = f.name.startsWith('party_') ? parties : main;
+    const colClass = f.type === 'textarea' ? 'col-md-12' : 'col-md-6';
+    let input = '';
+    if (f.type === 'textarea') input = `<textarea class="form-control" name="${f.name}" rows="3" placeholder="${f.label_ru}" ${f.required ? 'required' : ''}></textarea>`;
+    else if (f.type === 'date') input = `<input type="date" class="form-control" name="${f.name}" ${f.required ? 'required' : ''}>`;
+    else if (f.type === 'number') input = `<input type="number" class="form-control" name="${f.name}" placeholder="${f.label_ru}" ${f.required ? 'required' : ''}>`;
+    else if (f.type === 'select' && f.options) input = `<select class="form-select" name="${f.name}" ${f.required ? 'required' : ''}><option value="">Выберите...</option>${f.options.map(o => `<option value="${o}">${o}</option>`).join('')}</select>`;
+    else input = `<input type="text" class="form-control" name="${f.name}" placeholder="${f.label_ru}" ${f.required ? 'required' : ''}>`;
+    target.insertAdjacentHTML('beforeend', `<div class="${colClass} mb-3"><label class="form-label">${f.label_ru}${f.required ? '<span class="req">*</span>' : ''}</label>${input}</div>`);
+  });
+}
+
+function wizBackToCatalog() { document.getElementById('wiz-step-1').style.display = 'block'; document.getElementById('wiz-step-2').style.display = 'none'; }
+
+async function wizGenerate() {
+  const form = document.getElementById('wiz-form');
+  const fd = new FormData(form);
+  const data = { contract_type: wizType, language: document.getElementById('wiz-language').value };
+  for (const [k, v] of fd.entries()) if (v.trim()) data[k] = v.trim();
+  document.getElementById('wiz-step-2').style.display = 'none';
+  document.getElementById('wiz-skeleton').style.display = 'block';
+  try {
+    const r = await fetch('/api/contracts/generate', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(data) });
+    const d = await r.json();
+    document.getElementById('wiz-skeleton').style.display = 'none';
+    if (d.success) {
+      wizContractId = d.contract_id; wizText = d.contract_text;
+      const el = document.getElementById('wiz-result');
+      if (typeof marked !== 'undefined') el.innerHTML = marked.parse(wizText || '');
+      else el.textContent = wizText;
+      document.getElementById('wiz-step-3').style.display = 'block';
+      toast('Договор сгенерирован и сохранён', 'success');
+      window.scrollTo({top: 0, behavior: 'smooth'});
+    } else { document.getElementById('wiz-step-2').style.display = 'block'; toast(d.error || 'Ошибка', 'error'); }
+  } catch(e) { document.getElementById('wiz-skeleton').style.display = 'none'; document.getElementById('wiz-step-2').style.display = 'block'; toast('Ошибка сети', 'error'); }
+}
+
+function wizRegenerate() { document.getElementById('wiz-step-3').style.display = 'none'; document.getElementById('wiz-step-2').style.display = 'block'; }
+function wizOpenWorkspace() { if (wizContractId) window.location = `/contracts/${wizContractId}`; }
+</script>
+{% endblock %}

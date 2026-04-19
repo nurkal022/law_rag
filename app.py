@@ -1143,13 +1143,15 @@ def contracts_page():
 @app.route('/contracts/new')
 @login_required
 def contracts_new():
-    return '<p style="padding:4rem;text-align:center">Страница создания договора будет готова в следующей фазе. <a href="/contracts">Назад</a></p>', 200
+    types = contract_templates.get_all_types()
+    return render_template('contracts_new.html', contract_types=types)
 
 
 @app.route('/contracts/analyze')
 @login_required
 def contracts_analyze_page():
-    return '<p style="padding:4rem;text-align:center">Страница анализа будет готова в следующей фазе. <a href="/contracts">Назад</a></p>', 200
+    types = contract_templates.get_all_types()
+    return render_template('contracts_analyze.html', contract_types=types)
 
 
 @app.route('/contracts/<int:contract_id>')

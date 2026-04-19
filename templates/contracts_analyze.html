@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Анализ договора — LawVision{% endblock %}
+{% block nav_contracts %}active{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/contracts.css') }}">{% endblock %}
+{% block content %}
+<div class="contracts-page" style="max-width:1100px;margin:0 auto;padding:1rem 0 3rem">
+  <div class="d-flex align-items-center gap-2 mb-3" style="font-size:0.8125rem;color:var(--text-secondary,#64748b)">
+    <a href="{{ url_for('contracts_page') }}" style="color:inherit;text-decoration:none"><i class="fas fa-arrow-left"></i> Договоры</a>
+    <span>/</span><strong style="color:var(--text,#0f172a)">Анализ</strong>
+  </div>
+  <h5 class="mb-1" style="font-size:1.25rem;font-weight:700">Анализ договора</h5>
+  <p class="text-muted mb-3" style="font-size:0.875rem">Загрузите или вставьте текст — получите анализ рисков и соответствия нормам РК</p>
+
+  <div class="row">
+    <div class="col-md-8">
+      <div class="upload-zone" id="az-zone" onclick="document.getElementById('az-file').click()">
+        <i class="fas fa-cloud-upload-alt d-block"></i>
+        <h6 style="font-size:0.9375rem;font-weight:600">Загрузите файл договора</h6>
+        <small class="text-muted">PDF, DOCX или TXT (перетащите или нажмите)</small>
+        <input type="file" id="az-file" accept=".pdf,.docx,.txt" style="display:none" onchange="azFileSelect(this)">
+      </div>
+      <div id="az-file-info" style="display:none" class="mt-2 p-2 bg-light rounded"><small><i class="fas fa-file"></i> <span id="az-file-name"></span></small></div>
+      <div class="mt-3">
+        <label class="form-label" style="font-size:0.8125rem;font-weight:500">Или вставьте текст договора</label>
+        <textarea id="az-text" class="form-control" rows="10" placeholder="Вставьте текст договора для анализа..."></textarea>
+      </div>
+      <button class="btn btn-primary mt-3" onclick="azAnalyze()"><i class="fas fa-search me-2"></i>Проанализировать</button>
+    </div>
+    <div class="col-md-4">
+      <div class="card">
+        <div class="card-body">
+          <h6 style="font-size:0.875rem;font-weight:600">Тип договора</h6>
+          <select id="az-type" class="form-select form-select-sm">
+            <option value="">Автоопределение</option>
+            {% for t in contract_types %}<option value="{{ t.id }}">{{ t.name_ru }}</option>{% endfor %}
+          </select>
+          <small class="text-muted mt-2 d-block" style="font-size:0.75rem">Для более точного анализа укажите тип.</small>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast-stack" id="toast-stack"></div>
+{% endblock %}
+{% block extra_js %}
+<script src="{{ url_for('static', filename='js/contracts.js') }}"></script>
+<script>
+const zone = document.getElementById('az-zone');
+zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+zone.addEventListener('drop', e => { e.preventDefault(); zone.classList.remove('dragover'); if (e.dataTransfer.files.length) { document.getElementById('az-file').files = e.dataTransfer.files; azFileSelect(document.getElementById('az-file')); } });
+
+function azFileSelect(i) { if (i.files.length) { document.getElementById('az-file-name').textContent = i.files[0].name; document.getElementById('az-file-info').style.display = 'block'; } }
+
+async function azAnalyze() {
+  const file = document.getElementById('az-file').files[0];
+  const text = document.getElementById('az-text').value.trim();
+  const type = document.getElementById('az-type').value;
+  if (!file && !text) { toast('Загрузите файл или вставьте текст', 'error'); return; }
+  toast('Анализируем договор…', 'info');
+  let res;
+  if (file) {
+    const fd = new FormData(); fd.append('file', file); if (type) fd.append('contract_type', type);
+    res = await fetch('/api/contracts/analyze', { method: 'POST', body: fd });
+  } else {
+    res = await fetch('/api/contracts/analyze', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ text, contract_type: type || null }) });
+  }
+  const d = await res.json();
+  if (d.success && d.contract_id) { window.location = `/contracts/${d.contract_id}`; }
+  else toast(d.error || 'Ошибка анализа', 'error');
+}
+</script>
+{% endblock %}
