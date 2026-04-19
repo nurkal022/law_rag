@@ -1277,6 +1277,33 @@ def structure_contract(contract_id):
         result['contract'] = refreshed.to_dict()
     return jsonify(result)
 
+@app.route('/api/contracts/<int:contract_id>/export')
+@login_required
+def export_contract(contract_id):
+    """Экспорт договора в TXT, MD или DOCX"""
+    fmt = request.args.get('fmt', 'txt')
+    c = contract_storage.get_for_user(contract_id, user_id=current_user.id)
+    if not c:
+        return jsonify({'success': False, 'error': 'Не найден'}), 404
+    text = c.text or ''
+    from io import BytesIO
+    if fmt == 'docx':
+        from docx import Document
+        doc = Document()
+        for line in text.split('\n'):
+            doc.add_paragraph(line)
+        buf = BytesIO()
+        doc.save(buf)
+        buf.seek(0)
+        return send_file(buf, as_attachment=True,
+                         download_name=f'contract_{contract_id}.docx',
+                         mimetype='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+    mimetype = 'text/markdown' if fmt == 'md' else 'text/plain'
+    ext = fmt if fmt in ('md', 'txt') else 'txt'
+    return send_file(BytesIO(text.encode('utf-8')), as_attachment=True,
+                     download_name=f'contract_{contract_id}.{ext}', mimetype=mimetype)
+
+
 @app.errorhandler(404)
 def not_found(error):
     return render_template('404.html'), 404
