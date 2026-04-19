@@ -2,6 +2,19 @@ let selectedType = null;
 let currentFields = [];
 let generatedContract = '';
 
+// ===== Markdown rendering =====
+function renderContractMarkdown(md) {
+  const el = document.getElementById('contract-text');
+  if (!el) return;
+  if (typeof marked !== 'undefined') {
+    el.innerHTML = marked.parse(md || '');
+    el.classList.add('md-rendered');
+  } else {
+    el.textContent = md || '';
+    el.classList.remove('md-rendered');
+  }
+}
+
 function selectContractType(typeId) {
     selectedType = typeId;
     document.querySelectorAll('.type-card').forEach(c => c.classList.remove('selected'));
@@ -16,6 +29,13 @@ function selectContractType(typeId) {
                 renderFormFields(data.fields);
                 document.getElementById('selected-type-name').textContent = data.type_info.name_ru;
                 document.getElementById('selected-type-legal').textContent = data.type_info.legal_basis || '';
+
+                // Set icon from the clicked card
+                const card = document.querySelector(`.type-card[data-type="${typeId}"]`);
+                const iconClass = card?.querySelector('.type-icon i')?.className || '';
+                const iconOnly = iconClass.replace(/^fas\s*/, '');
+                document.getElementById('selected-type-icon').className = 'fas ' + iconOnly;
+
                 document.getElementById('step-select-type').style.display = 'none';
                 document.getElementById('step-fill-form').style.display = 'block';
                 document.getElementById('generate-result').style.display = 'none';
@@ -30,24 +50,26 @@ function backToTypeSelect() {
 }
 
 function renderFormFields(fields) {
-    const container = document.getElementById('form-fields-container');
-    container.innerHTML = '';
-    fields.forEach(f => {
-        const colClass = f.type === 'textarea' ? 'col-md-12' : 'col-md-6';
-        let input = '';
-        if (f.type === 'textarea') {
-            input = `<textarea class="form-control form-control-sm" name="${f.name}" rows="3" placeholder="${f.label_ru}" ${f.required ? 'required' : ''}></textarea>`;
-        } else if (f.type === 'date') {
-            input = `<input type="date" class="form-control form-control-sm" name="${f.name}" ${f.required ? 'required' : ''}>`;
-        } else if (f.type === 'number') {
-            input = `<input type="number" class="form-control form-control-sm" name="${f.name}" placeholder="${f.label_ru}" ${f.required ? 'required' : ''}>`;
-        } else if (f.type === 'select' && f.options) {
-            input = `<select class="form-select form-select-sm" name="${f.name}" ${f.required ? 'required' : ''}><option value="">Выберите...</option>${f.options.map(o => `<option value="${o}">${o}</option>`).join('')}</select>`;
-        } else {
-            input = `<input type="text" class="form-control form-control-sm" name="${f.name}" placeholder="${f.label_ru}" ${f.required ? 'required' : ''}>`;
-        }
-        container.innerHTML += `<div class="${colClass} mb-3"><label class="form-label">${f.label_ru}${f.required ? ' <span class="text-danger">*</span>' : ''}</label>${input}</div>`;
-    });
+  const parties = document.getElementById('form-fields-parties');
+  const main = document.getElementById('form-fields-main');
+  parties.innerHTML = ''; main.innerHTML = '';
+  fields.forEach(f => {
+    const target = f.name.startsWith('party_') ? parties : main;
+    const colClass = f.type === 'textarea' ? 'col-md-12' : 'col-md-6';
+    let input = '';
+    if (f.type === 'textarea') {
+      input = `<textarea class="form-control" name="${f.name}" rows="3" placeholder="${f.label_ru}" ${f.required ? 'required' : ''}></textarea>`;
+    } else if (f.type === 'date') {
+      input = `<input type="date" class="form-control" name="${f.name}" ${f.required ? 'required' : ''}>`;
+    } else if (f.type === 'number') {
+      input = `<input type="number" class="form-control" name="${f.name}" placeholder="${f.label_ru}" ${f.required ? 'required' : ''}>`;
+    } else if (f.type === 'select' && f.options) {
+      input = `<select class="form-select" name="${f.name}" ${f.required ? 'required' : ''}><option value="">Выберите...</option>${f.options.map(o => `<option value="${o}">${o}</option>`).join('')}</select>`;
+    } else {
+      input = `<input type="text" class="form-control" name="${f.name}" placeholder="${f.label_ru}" ${f.required ? 'required' : ''}>`;
+    }
+    target.insertAdjacentHTML('beforeend', `<div class="${colClass} mb-3"><label class="form-label">${f.label_ru}${f.required ? '<span class="req">*</span>' : ''}</label>${input}</div>`);
+  });
 }
 
 function generateContract() {
@@ -71,7 +93,7 @@ function generateContract() {
         if (result.success) {
             generatedContract = result.contract_text;
             currentContractId = result.contract_id || null;
-            document.getElementById('contract-text').textContent = result.contract_text;
+            renderContractMarkdown(generatedContract);
             document.getElementById('generate-result').style.display = 'block';
             document.getElementById('generate-result').scrollIntoView({behavior: 'smooth'});
             toast(result.contract_id ? 'Договор сгенерирован и сохранён' : 'Договор сгенерирован', 'success');
@@ -241,29 +263,33 @@ function hideGenSkeleton() {
 
 // ===== Edit mode =====
 function toggleEdit() {
-    const el = document.getElementById('contract-text');
-    if (!el) return;
-    const editing = el.getAttribute('contenteditable') === 'true';
-    const label = document.getElementById('edit-btn-label');
-    if (editing) {
-        el.setAttribute('contenteditable', 'false');
-        if (label) label.textContent = 'Редактировать';
-        const newText = el.innerText;
-        if (currentContractId && newText !== generatedContract) {
-            fetch(`/api/contracts/${currentContractId}`, {
-                method: 'PATCH',
-                headers: {'Content-Type': 'application/json'},
-                body: JSON.stringify({ text: newText }),
-            }).then(r => r.json()).then(d => {
-                if (d.success) { generatedContract = newText; toast('Изменения сохранены', 'success'); }
-                else toast('Не удалось сохранить', 'error');
-            });
-        }
+  const el = document.getElementById('contract-text');
+  if (!el) return;
+  const editing = el.getAttribute('contenteditable') === 'true';
+  const label = document.getElementById('edit-btn-label');
+  if (editing) {
+    const newText = el.innerText;
+    el.setAttribute('contenteditable', 'false');
+    if (label) label.textContent = 'Редактировать';
+    if (currentContractId && newText !== generatedContract) {
+      fetch(`/api/contracts/${currentContractId}`, {
+        method: 'PATCH', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ text: newText }),
+      }).then(r => r.json()).then(d => {
+        if (d.success) { generatedContract = newText; toast('Изменения сохранены', 'success'); }
+        else toast('Не удалось сохранить', 'error');
+      });
     } else {
-        el.setAttribute('contenteditable', 'true');
-        el.focus();
-        if (label) label.textContent = 'Сохранить';
+      generatedContract = newText;
     }
+    renderContractMarkdown(generatedContract);
+  } else {
+    el.classList.remove('md-rendered');
+    el.textContent = generatedContract;
+    el.setAttribute('contenteditable', 'true');
+    el.focus();
+    if (label) label.textContent = 'Сохранить';
+  }
 }
 
 function markReady() {
@@ -278,12 +304,13 @@ function markReady() {
     });
 }
 
-// ===== Download (routes through server for DOCX, client fallback for txt when no id) =====
-function downloadContract(fmt = 'txt') {
+// ===== Download =====
+function downloadContract(fmt = 'docx') {
     if (currentContractId) {
         window.location = `/api/contracts/${currentContractId}/export?fmt=${encodeURIComponent(fmt)}`;
         return;
     }
+    // Fallback: no id yet — trigger server-side generation not possible, offer plain download
     const blob = new Blob([generatedContract], { type: 'text/plain;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -361,7 +388,7 @@ function openContract(id) {
         if (genTab) bootstrap.Tab.getOrCreateInstance(genTab).show();
         document.getElementById('step-select-type').style.display = 'none';
         document.getElementById('step-fill-form').style.display = 'none';
-        document.getElementById('contract-text').textContent = c.text;
+        renderContractMarkdown(generatedContract);
         document.getElementById('generate-result').style.display = 'block';
         document.getElementById('generate-result').scrollIntoView({ behavior: 'smooth' });
     });

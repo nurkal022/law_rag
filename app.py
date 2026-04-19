@@ -1277,31 +1277,133 @@ def structure_contract(contract_id):
         result['contract'] = refreshed.to_dict()
     return jsonify(result)
 
+def _markdown_to_docx(md_text: str, title: str = 'Договор'):
+    """Parse markdown into a formatted DOCX. Handles h1-h3, bold, italic, ul/ol, paragraphs, hr."""
+    import markdown as md_lib
+    from docx import Document
+    from docx.shared import Pt, Cm
+    from html.parser import HTMLParser
+    from io import BytesIO
+
+    html = md_lib.markdown(md_text, extensions=['extra', 'sane_lists'])
+
+    doc = Document()
+    for section in doc.sections:
+        section.left_margin = Cm(2); section.right_margin = Cm(2)
+        section.top_margin = Cm(2); section.bottom_margin = Cm(2)
+    style = doc.styles['Normal']
+    style.font.name = 'Times New Roman'
+    style.font.size = Pt(12)
+
+    class DocxBuilder(HTMLParser):
+        def __init__(self, doc):
+            super().__init__()
+            self.doc = doc
+            self.current = None
+            self.style_stack = []
+            self.list_stack = []
+        def handle_starttag(self, tag, attrs):
+            if tag in ('h1', 'h2', 'h3'):
+                level = int(tag[1])
+                self.current = self.doc.add_paragraph()
+                self.current.style = self.doc.styles[f'Heading {level}']
+            elif tag == 'p':
+                self.current = self.doc.add_paragraph()
+            elif tag in ('ul', 'ol'):
+                self.list_stack.append('bullet' if tag == 'ul' else 'number')
+            elif tag == 'li':
+                style_name = 'List Bullet' if self.list_stack and self.list_stack[-1] == 'bullet' else 'List Number'
+                try:
+                    self.current = self.doc.add_paragraph(style=style_name)
+                except KeyError:
+                    self.current = self.doc.add_paragraph()
+            elif tag == 'hr':
+                p = self.doc.add_paragraph()
+                p.add_run('_' * 60)
+                self.current = None
+            elif tag in ('strong', 'b'):
+                self.style_stack.append('bold')
+            elif tag in ('em', 'i'):
+                self.style_stack.append('italic')
+            elif tag == 'br':
+                if self.current is not None:
+                    self.current.add_run().add_break()
+        def handle_endtag(self, tag):
+            if tag in ('p', 'h1', 'h2', 'h3', 'li'):
+                self.current = None
+            elif tag in ('ul', 'ol'):
+                if self.list_stack: self.list_stack.pop()
+            elif tag in ('strong', 'b', 'em', 'i'):
+                if self.style_stack: self.style_stack.pop()
+        def handle_data(self, data):
+            if not data:
+                return
+            if self.current is None:
+                if data.strip():
+                    self.current = self.doc.add_paragraph()
+                else:
+                    return
+            run = self.current.add_run(data)
+            if 'bold' in self.style_stack: run.bold = True
+            if 'italic' in self.style_stack: run.italic = True
+
+    DocxBuilder(doc).feed(html)
+    buf = BytesIO()
+    doc.save(buf); buf.seek(0)
+    return buf
+
+
+def _markdown_to_pdf(md_text: str, title: str = 'Договор'):
+    """Parse markdown into HTML + render to PDF via xhtml2pdf."""
+    import markdown as md_lib
+    from xhtml2pdf import pisa
+    from io import BytesIO
+
+    html_body = md_lib.markdown(md_text, extensions=['extra', 'sane_lists', 'tables'])
+    html = f"""<!doctype html><html><head><meta charset="utf-8"><style>
+        @page {{ size: A4; margin: 2cm; }}
+        body {{ font-family: 'Times New Roman', Georgia, serif; font-size: 11pt; line-height: 1.55; color: #1a1a1a; }}
+        h1 {{ font-size: 18pt; text-align: center; font-weight: bold; margin: 0 0 18pt; }}
+        h2 {{ font-size: 14pt; font-weight: bold; margin: 14pt 0 6pt; border-bottom: 1px solid #cbd5e1; padding-bottom: 2pt; }}
+        h3 {{ font-size: 12pt; font-weight: bold; margin: 10pt 0 5pt; }}
+        p {{ text-align: justify; margin: 0 0 8pt; }}
+        ul, ol {{ margin: 0 0 8pt 18pt; }}
+        li {{ margin-bottom: 3pt; }}
+        strong {{ font-weight: bold; }}
+        em {{ font-style: italic; }}
+        hr {{ border: none; border-top: 1px solid #cbd5e1; margin: 14pt 0; }}
+        table {{ width: 100%; border-collapse: collapse; margin: 10pt 0; font-size: 10pt; }}
+        th, td {{ border: 1px solid #94a3b8; padding: 4pt 6pt; text-align: left; }}
+        th {{ background: #f1f5f9; font-weight: bold; }}
+        blockquote {{ border-left: 2pt solid #4f6ef7; padding-left: 8pt; color: #475569; font-style: italic; }}
+    </style></head><body>{html_body}</body></html>"""
+    buf = BytesIO()
+    pisa.CreatePDF(src=html, dest=buf, encoding='utf-8')
+    buf.seek(0)
+    return buf
+
+
 @app.route('/api/contracts/<int:contract_id>/export')
 @login_required
 def export_contract(contract_id):
-    """Экспорт договора в TXT, MD или DOCX"""
-    fmt = request.args.get('fmt', 'txt')
+    """Экспорт договора в DOCX или PDF"""
+    fmt = request.args.get('fmt', 'docx')
     c = contract_storage.get_for_user(contract_id, user_id=current_user.id)
     if not c:
         return jsonify({'success': False, 'error': 'Не найден'}), 404
     text = c.text or ''
     from io import BytesIO
     if fmt == 'docx':
-        from docx import Document
-        doc = Document()
-        for line in text.split('\n'):
-            doc.add_paragraph(line)
-        buf = BytesIO()
-        doc.save(buf)
-        buf.seek(0)
+        buf = _markdown_to_docx(text, title=c.title or 'Договор')
         return send_file(buf, as_attachment=True,
                          download_name=f'contract_{contract_id}.docx',
                          mimetype='application/vnd.openxmlformats-officedocument.wordprocessingml.document')
-    mimetype = 'text/markdown' if fmt == 'md' else 'text/plain'
-    ext = fmt if fmt in ('md', 'txt') else 'txt'
-    return send_file(BytesIO(text.encode('utf-8')), as_attachment=True,
-                     download_name=f'contract_{contract_id}.{ext}', mimetype=mimetype)
+    if fmt == 'pdf':
+        buf = _markdown_to_pdf(text, title=c.title or 'Договор')
+        return send_file(buf, as_attachment=True,
+                         download_name=f'contract_{contract_id}.pdf',
+                         mimetype='application/pdf')
+    return jsonify({'success': False, 'error': 'Неподдерживаемый формат'}), 400
 
 
 @app.errorhandler(404)
