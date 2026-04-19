@@ -2,6 +2,7 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
 from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime
+import hashlib
 import json
 import numpy as np
 from pgvector.sqlalchemy import Vector
@@ -36,6 +37,57 @@ class User(UserMixin, db.Model):
             'name': self.name,
             'created_at': self.created_at.isoformat() if self.created_at else None,
         }
+
+
+class Contract(db.Model):
+    __tablename__ = 'contracts'
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    contract_type = db.Column(db.String(50), nullable=False)
+    title = db.Column(db.String(500))
+    language = db.Column(db.String(2), default='ru')
+    text = db.Column(db.Text)
+    parties = db.Column(db.JSON)
+    obligations = db.Column(db.JSON)
+    financial_terms = db.Column(db.JSON)
+    effective_date = db.Column(db.Date)
+    expires_at = db.Column(db.Date)
+    status = db.Column(db.String(20), default='draft', nullable=False)
+    signature_data = db.Column(db.JSON)
+    hash_sha256 = db.Column(db.String(64))
+    source = db.Column(db.String(20))  # generated / uploaded
+    analysis = db.Column(db.JSON)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    def update_hash(self) -> None:
+        self.hash_sha256 = hashlib.sha256((self.text or '').encode('utf-8')).hexdigest()
+
+    def to_dict(self, include_text: bool = True) -> dict:
+        d = {
+            'id': self.id,
+            'user_id': self.user_id,
+            'contract_type': self.contract_type,
+            'title': self.title,
+            'language': self.language,
+            'parties': self.parties,
+            'obligations': self.obligations,
+            'financial_terms': self.financial_terms,
+            'effective_date': self.effective_date.isoformat() if self.effective_date else None,
+            'expires_at': self.expires_at.isoformat() if self.expires_at else None,
+            'status': self.status,
+            'signature_data': self.signature_data,
+            'hash_sha256': self.hash_sha256,
+            'source': self.source,
+            'created_at': self.created_at.isoformat() if self.created_at else None,
+            'updated_at': self.updated_at.isoformat() if self.updated_at else None,
+        }
+        if include_text:
+            d['text'] = self.text
+            d['analysis'] = self.analysis
+        else:
+            d['preview'] = (self.text or '')[:240]
+        return d
 
 
 class Document(db.Model):
