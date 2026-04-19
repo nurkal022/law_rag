@@ -88,3 +88,53 @@ def test_lock_foreign_404(client, app):
     r = client.post(f'/api/contracts/{c.id}/lock-for-signing',
                     data=json.dumps({}), content_type='application/json')
     assert r.status_code == 404
+
+
+def test_signatures_endpoint_records_valid_envelope(client, app):
+    import os, base64
+    os.environ['VERIFY_SIG_OFFLINE'] = '1'
+    uid = _reg(client, email='sig@u.kz')
+    c = ContractStorage().save_generated(
+        user_id=uid, contract_type='sale', text='Body',
+        parties=[{'role': 'seller', 'name': 'A', 'iin_bin': '111'}],
+    )
+    client.post(f'/api/contracts/{c.id}/lock-for-signing',
+                data=json.dumps({}), content_type='application/json')
+    signed_hash_hex = ContractStorage().get_for_user(c.id, user_id=uid).signed_hash
+
+    from tests.fixtures.make_envelope import make_test_envelope
+    payload = bytes.fromhex(signed_hash_hex)
+    env, _cert = make_test_envelope(payload, iin='111', name='A')
+    r = client.post(
+        f'/api/contracts/{c.id}/signatures',
+        data=json.dumps({'party_role': 'seller', 'pkcs7_b64': base64.b64encode(env).decode()}),
+        content_type='application/json',
+    )
+    assert r.status_code == 200
+    d = r.get_json()
+    assert d['success'] is True
+    assert d['contract']['status'] == 'signed'
+    assert len(d['contract']['pkcs7_envelopes']) == 1
+
+
+def test_signatures_rejects_iin_mismatch(client, app):
+    import os, base64
+    os.environ['VERIFY_SIG_OFFLINE'] = '1'
+    uid = _reg(client, email='mis@u.kz')
+    c = ContractStorage().save_generated(
+        user_id=uid, contract_type='sale', text='Body',
+        parties=[{'role': 'seller', 'name': 'A', 'iin_bin': '111'}],
+    )
+    client.post(f'/api/contracts/{c.id}/lock-for-signing',
+                data=json.dumps({}), content_type='application/json')
+    signed_hash_hex = ContractStorage().get_for_user(c.id, user_id=uid).signed_hash
+
+    from tests.fixtures.make_envelope import make_test_envelope
+    payload = bytes.fromhex(signed_hash_hex)
+    env, _cert = make_test_envelope(payload, iin='999')  # different IIN
+    r = client.post(
+        f'/api/contracts/{c.id}/signatures',
+        data=json.dumps({'party_role': 'seller', 'pkcs7_b64': base64.b64encode(env).decode()}),
+        content_type='application/json',
+    )
+    assert r.status_code == 400

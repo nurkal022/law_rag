@@ -80,6 +80,12 @@ contract_templates = ContractTemplates()
 contract_storage = ContractStorage()
 _lifecycle = ContractLifecycle()
 
+from contracts.signature_verifier import SignatureVerifier
+
+_sig_verifier = SignatureVerifier(
+    root_cert_path=os.path.join(app.root_path, 'static', 'certs', 'nuc_rk_root.cer')
+)
+
 
 def _derive_signers_from_parties(parties):
     if not parties:
@@ -1348,6 +1354,54 @@ def api_cancel_signing(contract_id):
         db.session.commit()
     except InvalidTransition as e:
         return jsonify({'success': False, 'error': str(e)}), 409
+    return jsonify({'success': True, 'contract': c.to_dict()})
+
+
+@app.route('/api/contracts/<int:contract_id>/signatures', methods=['POST'])
+@login_required
+def api_add_signature(contract_id):
+    c = contract_storage.get_for_user(contract_id, user_id=current_user.id)
+    if not c:
+        return jsonify({'success': False, 'error': 'Не найден'}), 404
+    data = request.get_json() or {}
+    party_role = data.get('party_role')
+    pkcs7_b64 = data.get('pkcs7_b64')
+    if not party_role or not pkcs7_b64:
+        return jsonify({'success': False, 'error': 'party_role и pkcs7_b64 обязательны'}), 400
+    if not c.signed_hash:
+        return jsonify({'success': False, 'error': 'Договор не зафиксирован для подписания'}), 400
+
+    try:
+        payload = bytes.fromhex(c.signed_hash)
+    except ValueError:
+        return jsonify({'success': False, 'error': 'Некорректный signed_hash'}), 500
+
+    info = _sig_verifier.verify(pkcs7_b64, expected_data=payload)
+    if not info['valid']:
+        return jsonify({'success': False, 'error': '; '.join(info['issues']) or 'Подпись не прошла проверку'}), 400
+
+    signers = c.required_signers or []
+    match = next((s for s in signers if s.get('role') == party_role), None)
+    if not match:
+        return jsonify({'success': False, 'error': f'Роль {party_role} не в списке подписантов'}), 400
+    if match.get('iin_bin') and info.get('iin') and match['iin_bin'] != info['iin']:
+        return jsonify({'success': False, 'error': 'ИИН сертификата не совпадает с ожидаемым подписантом'}), 400
+
+    from datetime import datetime as _dt
+    envelope = {
+        'party_role': party_role,
+        'signer_iin': info['iin'],
+        'signer_name': info['name'],
+        'cert_serial': info['cert_serial'],
+        'pkcs7_b64': pkcs7_b64,
+        'signed_at': _dt.utcnow().isoformat(),
+        'ocsp_status': info['ocsp_status'],
+    }
+    try:
+        _lifecycle.record_signature(c, party_role=party_role, envelope=envelope)
+        db.session.commit()
+    except InvalidTransition as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
     return jsonify({'success': True, 'contract': c.to_dict()})
 
 
