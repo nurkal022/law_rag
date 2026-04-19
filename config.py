@@ -79,7 +79,7 @@ class Config:
     DATABASE_URL = os.getenv('DATABASE_URL', 'postgresql://lawai:lawai_dev_2026@localhost:5433/lawai')
     SQLALCHEMY_DATABASE_URI = DATABASE_URL
     SQLALCHEMY_TRACK_MODIFICATIONS = False
-    SQLALCHEMY_ENGINE_OPTIONS = {
+    SQLALCHEMY_ENGINE_OPTIONS = {} if os.getenv('TESTING') else {
         'pool_size': 10,
         'pool_timeout': 30,
         'pool_recycle': 1800,
