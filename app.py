@@ -1,4 +1,5 @@
 from flask import Flask, render_template, request, jsonify, session, send_file, redirect, url_for
+from flask_login import login_required, current_user
 import uuid
 import os
 import json as _json
@@ -16,6 +17,7 @@ from law_generator.generator import LawProjectData
 from law_generator.export import DocumentExporter
 from legal_analytics import LegalCommentAnalyzer, AnalyticsDashboard, DataLoader
 from contracts import ContractGenerator, ContractAnalyzer, ContractTemplates
+from contracts.storage import ContractStorage
 
 # Инициализация Flask приложения
 app = Flask(__name__)
@@ -73,6 +75,7 @@ except Exception as e:
 
 # Инициализация модуля договоров
 contract_templates = ContractTemplates()
+contract_storage = ContractStorage()
 contract_generator = None
 contract_analyzer = None
 try:
@@ -1118,17 +1121,21 @@ def get_ml_insights():
 # ==================== Договоры ====================
 
 @app.route('/contracts')
+@login_required
 def contracts_page():
     """Страница анализа и генерации договоров"""
     types = contract_templates.get_all_types()
-    return render_template('contracts.html', contract_types=types)
+    count = contract_storage.count_for_user(user_id=current_user.id)
+    return render_template('contracts.html', contract_types=types, contracts_count=count)
 
 @app.route('/api/contracts/types')
+@login_required
 def get_contract_types():
     """Список типов договоров"""
     return jsonify({'success': True, 'types': contract_templates.get_all_types()})
 
 @app.route('/api/contracts/fields/<contract_type>')
+@login_required
 def get_contract_fields(contract_type):
     """Поля формы для типа договора"""
     fields = contract_templates.get_fields(contract_type)
@@ -1139,11 +1146,12 @@ def get_contract_fields(contract_type):
     return jsonify({'success': True, 'fields': fields, 'sections': sections, 'type_info': type_info})
 
 @app.route('/api/contracts/generate', methods=['POST'])
+@login_required
 def generate_contract():
     """Генерация договора"""
     if not contract_generator:
         return jsonify({'success': False, 'error': 'Генератор договоров не инициализирован'}), 503
-    data = request.get_json()
+    data = request.get_json() or {}
     contract_type = data.pop('contract_type', None)
     language = data.pop('language', 'ru')
     if not contract_type:
@@ -1151,9 +1159,18 @@ def generate_contract():
     if rag_initialized and retriever:
         contract_generator.retriever = retriever
     result = contract_generator.generate(contract_type, data, language)
+    if result.get('success'):
+        pa = data.get('party_a_name'); pb = data.get('party_b_name')
+        title = f"{pa} — {pb}" if (pa and pb) else None
+        saved = contract_storage.save_generated(
+            user_id=current_user.id, contract_type=contract_type,
+            text=result.get('contract_text', ''), language=language, title=title,
+        )
+        result['contract_id'] = saved.id
     return jsonify(result)
 
 @app.route('/api/contracts/analyze', methods=['POST'])
+@login_required
 def analyze_contract():
     """Анализ договора"""
     if not contract_analyzer:
@@ -1174,7 +1191,67 @@ def analyze_contract():
     if rag_initialized and retriever:
         contract_analyzer.retriever = retriever
     result = contract_analyzer.analyze(text, contract_type)
+    if result.get('success'):
+        detected_type = None
+        if isinstance(result.get('analysis'), dict):
+            detected_type = result['analysis'].get('contract_type_detected')
+        saved = contract_storage.save_uploaded(
+            user_id=current_user.id, text=text,
+            contract_type=contract_type or detected_type,
+            analysis=result.get('analysis'),
+        )
+        result['contract_id'] = saved.id
     return jsonify(result)
+
+@app.route('/api/contracts/my')
+@login_required
+def my_contracts():
+    """Список договоров текущего пользователя"""
+    ct = request.args.get('type') or None
+    status = request.args.get('status') or None
+    limit = min(int(request.args.get('limit', 50)), 100)
+    offset = int(request.args.get('offset', 0))
+    items = contract_storage.list_for_user(
+        user_id=current_user.id, contract_type=ct, status=status,
+        limit=limit, offset=offset,
+    )
+    total = contract_storage.count_for_user(user_id=current_user.id)
+    return jsonify({
+        'success': True,
+        'contracts': [c.to_dict(include_text=False) for c in items],
+        'total': total,
+    })
+
+
+@app.route('/api/contracts/<int:contract_id>')
+@login_required
+def get_contract(contract_id):
+    """Получить договор по ID"""
+    c = contract_storage.get_for_user(contract_id, user_id=current_user.id)
+    if not c:
+        return jsonify({'success': False, 'error': 'Не найден'}), 404
+    return jsonify({'success': True, 'contract': c.to_dict()})
+
+
+@app.route('/api/contracts/<int:contract_id>', methods=['PATCH'])
+@login_required
+def update_contract(contract_id):
+    """Обновить договор"""
+    data = request.get_json() or {}
+    c = contract_storage.update(contract_id, user_id=current_user.id, **data)
+    if not c:
+        return jsonify({'success': False, 'error': 'Не найден'}), 404
+    return jsonify({'success': True, 'contract': c.to_dict()})
+
+
+@app.route('/api/contracts/<int:contract_id>', methods=['DELETE'])
+@login_required
+def delete_contract(contract_id):
+    """Удалить договор"""
+    ok = contract_storage.delete(contract_id, user_id=current_user.id)
+    if not ok:
+        return jsonify({'success': False, 'error': 'Не найден'}), 404
+    return jsonify({'success': True})
 
 @app.errorhandler(404)
 def not_found(error):
