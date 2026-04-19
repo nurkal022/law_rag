@@ -18,6 +18,7 @@ from law_generator.export import DocumentExporter
 from legal_analytics import LegalCommentAnalyzer, AnalyticsDashboard, DataLoader
 from contracts import ContractGenerator, ContractAnalyzer, ContractTemplates
 from contracts.storage import ContractStorage
+from contracts.structurer import ContractStructurer
 
 # Инициализация Flask приложения
 app = Flask(__name__)
@@ -78,10 +79,12 @@ contract_templates = ContractTemplates()
 contract_storage = ContractStorage()
 contract_generator = None
 contract_analyzer = None
+contract_structurer = None
 try:
     if provider:
         contract_generator = ContractGenerator(provider=provider)
         contract_analyzer = ContractAnalyzer(provider=provider)
+        contract_structurer = ContractStructurer(provider=provider)
         print("✅ Модуль договоров инициализирован")
 except Exception as e:
     print(f"⚠️  Ошибка инициализации модуля договоров: {e}")
@@ -1252,6 +1255,27 @@ def delete_contract(contract_id):
     if not ok:
         return jsonify({'success': False, 'error': 'Не найден'}), 404
     return jsonify({'success': True})
+
+@app.route('/api/contracts/<int:contract_id>/structure', methods=['POST'])
+@login_required
+def structure_contract(contract_id):
+    if not contract_structurer:
+        return jsonify({'success': False, 'error': 'Структуратор не инициализирован'}), 503
+    c = contract_storage.get_for_user(contract_id, user_id=current_user.id)
+    if not c:
+        return jsonify({'success': False, 'error': 'Не найден'}), 404
+    result = contract_structurer.structure(c.text or '')
+    if result.get('success'):
+        data = result['data']
+        contract_storage.update(
+            contract_id, user_id=current_user.id,
+            parties=data.get('parties'),
+            obligations=data.get('obligations'),
+            financial_terms=data.get('financial_terms'),
+        )
+        refreshed = contract_storage.get_for_user(contract_id, user_id=current_user.id)
+        result['contract'] = refreshed.to_dict()
+    return jsonify(result)
 
 @app.errorhandler(404)
 def not_found(error):
