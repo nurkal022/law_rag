@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}{{ contract.title or 'Договор' }} — LawVision{% endblock %}
+{% block nav_contracts %}active{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/contracts.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/workspace.css') }}">
+{% endblock %}
+{% block content %}
+<div class="ws-wrap" data-contract-id="{{ contract.id }}" data-explorer-url="{{ explorer_url }}">
+
+  <div class="ws-topbar">
+    <a href="{{ url_for('contracts_page') }}" class="back-link"><i class="fas fa-arrow-left"></i> Все договоры</a>
+    <div class="ws-title-block">
+      <h1 id="ws-title">{{ contract.title or 'Договор' }}</h1>
+      <span class="type-pill" title="{{ type_info.name_ru if type_info else contract.contract_type }}">
+        <i class="fas {{ type_info.icon if type_info else 'fa-file-contract' }}"></i>
+        {{ type_info.name_ru if type_info else contract.contract_type }}
+      </span>
+    </div>
+    <div class="mvp-pill" title="MVP"><i class="fas fa-flask"></i> Бета</div>
+  </div>
+
+  <div class="ws-progress">
+    {% set s = contract.status or 'draft' %}
+    <div class="step {% if s == 'draft' %}current{% elif s != 'cancelled' %}done{% endif %}">
+      <span class="dot">1</span><span>Черновик</span>
+    </div>
+    <div class="connector"></div>
+    <div class="step {% if s in ['ready_to_sign', 'partially_signed'] %}current{% elif s in ['signed', 'on_chain', 'active', 'completed'] %}done{% endif %}">
+      <span class="dot">2</span><span>К подписанию</span>
+    </div>
+    <div class="connector"></div>
+    <div class="step {% if s == 'signed' %}current{% elif s in ['on_chain', 'active', 'completed'] %}done{% endif %}">
+      <span class="dot">3</span><span>Подписан</span>
+    </div>
+    <div class="connector"></div>
+    <div class="step {% if s == 'on_chain' %}current{% elif s in ['active', 'completed'] %}done{% endif %}">
+      <span class="dot">4</span><span>В блокчейне</span>
+    </div>
+  </div>
+
+  <div class="ws-split">
+    <div class="ws-doc">
+      <div id="contract-text" class="a4-card md-rendered"></div>
+    </div>
+    <aside class="ws-side">
+
+      <section class="ws-panel">
+        <header><h3><i class="fas fa-circle-info"></i> Информация</h3></header>
+        <div class="body">
+          <div class="kv"><span>Язык</span><b>{{ contract.language or 'ru' }}</b></div>
+          <div class="kv"><span>Источник</span><b>{{ 'Загружен' if contract.source == 'uploaded' else 'Сгенерирован' }}</b></div>
+          <div class="kv"><span>Создан</span><b>{{ contract.created_at.strftime('%d.%m.%Y') if contract.created_at }}</b></div>
+          <div class="kv"><span>Hash</span><b class="mono" id="ws-hash"></b></div>
+        </div>
+      </section>
+
+      <section class="ws-panel">
+        <header><h3><i class="fas fa-file-lines"></i> Текст договора</h3></header>
+        <div class="body">
+          <span class="status-badge" id="ws-status-badge">{{ contract.status or 'draft' }}</span>
+          <div class="row-actions">
+            <button class="btn btn-outline-secondary btn-sm" onclick="wsToggleEdit()"><i class="fas fa-pen me-1"></i><span id="ws-edit-label">Редактировать</span></button>
+            <button class="btn btn-outline-secondary btn-sm" onclick="wsStructure()"><i class="fas fa-table-cells me-1"></i>Извлечь структуру</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="ws-panel" id="ws-structure-panel" style="display:none">
+        <header><h3><i class="fas fa-diagram-project"></i> Структура</h3></header>
+        <div class="body" id="ws-structure-body"></div>
+      </section>
+
+      <section class="ws-panel" id="ws-sign-panel">
+        <header><h3><i class="fas fa-signature"></i> Подписание</h3></header>
+        <div class="body">
+          <div class="mvp-note"><i class="fas fa-flask"></i> Бета-режим. Тестируем процесс.</div>
+          <div id="ws-sign-body"></div>
+        </div>
+      </section>
+
+      <section class="ws-panel" id="ws-chain-panel">
+        <header><h3><i class="fas fa-link"></i> Блокчейн</h3></header>
+        <div class="body" id="ws-chain-body"></div>
+      </section>
+
+      <section class="ws-panel">
+        <header><h3><i class="fas fa-ellipsis"></i> Действия</h3></header>
+        <div class="body row-actions">
+          <button class="btn btn-outline-secondary btn-sm" onclick="wsDownload('docx')"><i class="fas fa-file-word me-1"></i>Word</button>
+          <button class="btn btn-outline-secondary btn-sm" onclick="wsDownload('pdf')"><i class="fas fa-file-pdf me-1"></i>PDF</button>
+          <button class="btn btn-outline-secondary btn-sm" onclick="wsCopyHash()"><i class="fas fa-copy me-1"></i>Hash</button>
+          <button class="btn btn-outline-danger btn-sm" onclick="wsDelete()"><i class="fas fa-trash me-1"></i>Удалить</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+
+<div class="toast-stack" id="toast-stack"></div>
+
+<div class="modal fade" id="egov-qr-modal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content">
+      <div class="modal-body text-center p-4">
+        <div style="font-size:2rem;color:var(--primary,#4f6ef7)"><i class="fas fa-qrcode"></i></div>
+        <h5 class="mt-2">eGov Mobile QR</h5>
+        <p class="text-muted" style="font-size:0.875rem">Подписание через QR-код eGov Mobile — скоро. Пока используйте NCALayer на десктопе.</p>
+        <button class="btn btn-primary btn-sm" data-bs-dismiss="modal">Понятно</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script id="contract-data" type="application/json">{{ contract.to_dict()|tojson }}</script>
+{% endblock %}
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="{{ url_for('static', filename='js/contracts.js') }}"></script>
+<script src="{{ url_for('static', filename='js/workspace.js') }}"></script>
+{% endblock %}

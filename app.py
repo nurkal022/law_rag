@@ -1,4 +1,4 @@
-from flask import Flask, render_template, request, jsonify, session, send_file, redirect, url_for
+from flask import Flask, render_template, request, jsonify, session, send_file, redirect, url_for, abort
 from flask_login import login_required, current_user
 import uuid
 import os
@@ -1150,6 +1150,21 @@ def contracts_new():
 @login_required
 def contracts_analyze_page():
     return '<p style="padding:4rem;text-align:center">Страница анализа будет готова в следующей фазе. <a href="/contracts">Назад</a></p>', 200
+
+
+@app.route('/contracts/<int:contract_id>')
+@login_required
+def contracts_workspace(contract_id):
+    c = contract_storage.get_for_user(contract_id, user_id=current_user.id)
+    if not c:
+        abort(404)
+    type_info = None
+    try:
+        type_info = contract_templates.get_type_info(c.contract_type)
+    except Exception:
+        type_info = None
+    explorer_url = os.getenv('BLOCKCHAIN_EXPLORER_URL', '')
+    return render_template('contracts_workspace.html', contract=c, type_info=type_info, explorer_url=explorer_url)
 
 
 @app.route('/verify')

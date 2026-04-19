@@ -1,0 +1,59 @@
+.ws-wrap { max-width: 1400px; margin: 0 auto; padding: 0 0 3rem; }
+
+.ws-topbar { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.back-link { color: var(--text-secondary, #64748b); text-decoration: none; font-size: 0.875rem; }
+.back-link:hover { color: var(--primary, #4f6ef7); }
+.ws-title-block { display: flex; align-items: center; gap: 0.75rem; flex: 1; min-width: 0; }
+.ws-title-block h1 { font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.type-pill {
+  display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.25rem 0.625rem;
+  border-radius: 999px; background: rgba(79,110,247,0.08); color: var(--primary, #4f6ef7);
+  font-size: 0.75rem; font-weight: 600; white-space: nowrap;
+}
+.mvp-pill {
+  background: #fef3c7; color: #92400e; padding: 0.25rem 0.625rem;
+  border-radius: 999px; font-size: 0.6875rem; font-weight: 700;
+  border: 1px solid #fcd34d; letter-spacing: 0.03em;
+}
+
+.ws-progress { display: flex; align-items: center; gap: 0; margin-bottom: 1.5rem; padding: 0.875rem 1rem; background: #fff; border: 1px solid var(--border, #e2e8f0); border-radius: 14px; }
+.ws-progress .step { display: flex; align-items: center; gap: 0.5rem; color: var(--text-secondary, #94a3b8); font-size: 0.8125rem; font-weight: 600; white-space: nowrap; }
+.ws-progress .step .dot { width: 26px; height: 26px; border-radius: 50%; background: #e2e8f0; color: #64748b; font-size: 0.75rem; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
+.ws-progress .step.current { color: var(--primary, #4f6ef7); }
+.ws-progress .step.current .dot { background: var(--primary, #4f6ef7); color: #fff; box-shadow: 0 0 0 4px rgba(79,110,247,0.12); }
+.ws-progress .step.done { color: #16a34a; }
+.ws-progress .step.done .dot { background: #16a34a; color: #fff; }
+.ws-progress .connector { flex: 1; height: 2px; background: #e2e8f0; margin: 0 0.625rem; }
+
+.ws-split { display: grid; grid-template-columns: 55fr 45fr; gap: 1.25rem; align-items: flex-start; }
+.ws-doc { position: sticky; top: 1rem; align-self: flex-start; }
+.ws-side { display: flex; flex-direction: column; gap: 0.875rem; }
+
+.ws-panel { background: #fff; border: 1px solid var(--border, #e2e8f0); border-radius: 14px; overflow: hidden; }
+.ws-panel header { padding: 0.875rem 1.125rem; border-bottom: 1px solid var(--border, #f1f5f9); }
+.ws-panel header h3 { font-size: 0.875rem; font-weight: 700; letter-spacing: -0.005em; margin: 0; display: flex; align-items: center; gap: 0.5rem; }
+.ws-panel header h3 i { color: var(--primary, #4f6ef7); font-size: 0.8125rem; }
+.ws-panel .body { padding: 0.875rem 1.125rem; display: flex; flex-direction: column; gap: 0.625rem; font-size: 0.875rem; }
+
+.kv { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.8125rem; }
+.kv span { color: var(--text-secondary, #64748b); }
+.kv b { font-weight: 600; text-align: right; }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; word-break: break-all; }
+
+.row-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.row-actions .btn { font-size: 0.8125rem; border-radius: 9px; }
+
+.mvp-note { background: #fef3c7; color: #78350f; padding: 0.5rem 0.75rem; border-radius: 8px; font-size: 0.75rem; display: flex; gap: 0.5rem; align-items: center; }
+
+.signer-row { display: flex; align-items: center; gap: 0.625rem; padding: 0.5rem 0; border-bottom: 1px solid var(--border, #f1f5f9); }
+.signer-row:last-child { border-bottom: none; }
+.signer-row .who { flex: 1; min-width: 0; }
+.signer-row .who .name { font-weight: 600; font-size: 0.8125rem; }
+.signer-row .who .iin { font-size: 0.75rem; color: var(--text-secondary, #64748b); }
+
+.chain-tx { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.75rem; background: #0f172a; color: #e0f2fe; padding: 0.625rem 0.75rem; border-radius: 8px; overflow-x: auto; word-break: break-all; }
+
+@media (max-width: 1100px) {
+  .ws-split { grid-template-columns: 1fr; }
+  .ws-doc { position: static; }
+}
