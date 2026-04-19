@@ -1201,7 +1201,37 @@ def contracts_workspace(contract_id):
 
 @app.route('/verify')
 def verify_page():
-    return '<p style="padding:4rem;text-align:center">Страница проверки подписи будет готова в следующей фазе. <a href="/contracts">Назад</a></p>', 200
+    return render_template('verify.html')
+
+
+@app.route('/api/verify', methods=['POST'])
+def api_verify():
+    import hashlib as _hashlib
+    h = None
+    if 'file' in request.files:
+        f = request.files['file']
+        h = _hashlib.sha256(f.read()).hexdigest()
+    else:
+        data = request.get_json() or {}
+        h = (data.get('hash') or '').strip().lower()
+    if not h or len(h) != 64 or not all(ch in '0123456789abcdef' for ch in h):
+        return jsonify({'success': False, 'error': 'Нужен sha256 hash (64 hex) или файл'}), 400
+    if not blockchain_anchor:
+        return jsonify({
+            'success': True, 'anchored': False, 'hash': h,
+            'reason': 'Блокчейн-сервис недоступен на этом сервере',
+        }), 200
+    try:
+        result = blockchain_anchor.verify(h)
+    except Exception as e:
+        return jsonify({'success': False, 'error': f'Ошибка блокчейна: {e}'}), 500
+    return jsonify({
+        'success': True, 'anchored': result['exists'], 'hash': h,
+        'timestamp': result['timestamp'],
+        'signature_count': result['signature_count'],
+        'chain': blockchain_anchor.chain_name,
+        'contract_address': blockchain_anchor.contract.address,
+    })
 
 @app.route('/api/contracts/types')
 @login_required
