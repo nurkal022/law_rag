@@ -19,6 +19,7 @@ from legal_analytics import LegalCommentAnalyzer, AnalyticsDashboard, DataLoader
 from contracts import ContractGenerator, ContractAnalyzer, ContractTemplates
 from contracts.storage import ContractStorage
 from contracts.structurer import ContractStructurer
+from contracts.lifecycle import ContractLifecycle, InvalidTransition, LockedForSigning
 
 # Инициализация Flask приложения
 app = Flask(__name__)
@@ -77,6 +78,22 @@ except Exception as e:
 # Инициализация модуля договоров
 contract_templates = ContractTemplates()
 contract_storage = ContractStorage()
+_lifecycle = ContractLifecycle()
+
+
+def _derive_signers_from_parties(parties):
+    if not parties:
+        return []
+    out = []
+    for p in parties:
+        role = p.get('role')
+        iin = p.get('iin_bin') or p.get('iin') or p.get('bin')
+        name = p.get('name')
+        if role and iin and name:
+            out.append({'role': role, 'iin_bin': iin, 'name': name, 'status': 'pending'})
+    return out
+
+
 contract_generator = None
 contract_analyzer = None
 contract_structurer = None
@@ -1282,11 +1299,14 @@ def get_contract(contract_id):
 @login_required
 def update_contract(contract_id):
     """Обновить договор"""
-    data = request.get_json() or {}
-    c = contract_storage.update(contract_id, user_id=current_user.id, **data)
+    c = contract_storage.get_for_user(contract_id, user_id=current_user.id)
     if not c:
         return jsonify({'success': False, 'error': 'Не найден'}), 404
-    return jsonify({'success': True, 'contract': c.to_dict()})
+    data = request.get_json() or {}
+    if 'text' in data and (c.status or 'draft') != 'draft':
+        return jsonify({'success': False, 'error': 'Текст заблокирован — договор в процессе подписания'}), 409
+    updated = contract_storage.update(contract_id, user_id=current_user.id, **data)
+    return jsonify({'success': True, 'contract': updated.to_dict()})
 
 
 @app.route('/api/contracts/<int:contract_id>', methods=['DELETE'])
@@ -1297,6 +1317,39 @@ def delete_contract(contract_id):
     if not ok:
         return jsonify({'success': False, 'error': 'Не найден'}), 404
     return jsonify({'success': True})
+
+
+@app.route('/api/contracts/<int:contract_id>/lock-for-signing', methods=['POST'])
+@login_required
+def api_lock_for_signing(contract_id):
+    c = contract_storage.get_for_user(contract_id, user_id=current_user.id)
+    if not c:
+        return jsonify({'success': False, 'error': 'Не найден'}), 404
+    data = request.get_json() or {}
+    signers = data.get('required_signers') or _derive_signers_from_parties(c.parties)
+    if not signers:
+        return jsonify({'success': False, 'error': 'Не удалось определить подписантов. Добавьте в parties поля role, name, iin_bin.'}), 400
+    try:
+        _lifecycle.lock_for_signing(c, required_signers=signers)
+        db.session.commit()
+    except InvalidTransition as e:
+        return jsonify({'success': False, 'error': str(e)}), 400
+    return jsonify({'success': True, 'contract': c.to_dict()})
+
+
+@app.route('/api/contracts/<int:contract_id>/cancel-signing', methods=['POST'])
+@login_required
+def api_cancel_signing(contract_id):
+    c = contract_storage.get_for_user(contract_id, user_id=current_user.id)
+    if not c:
+        return jsonify({'success': False, 'error': 'Не найден'}), 404
+    try:
+        _lifecycle.cancel_signing(c)
+        db.session.commit()
+    except InvalidTransition as e:
+        return jsonify({'success': False, 'error': str(e)}), 409
+    return jsonify({'success': True, 'contract': c.to_dict()})
+
 
 @app.route('/api/contracts/<int:contract_id>/structure', methods=['POST'])
 @login_required
