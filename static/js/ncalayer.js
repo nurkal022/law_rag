@@ -12,7 +12,7 @@ class NCALayerClient {
         ws.send(JSON.stringify({
           module: 'kz.gov.pki.knca.commonUtils',
           method: 'createCAdESFromBase64',
-          args: { storageName: 'PKCS12', keyType: 'SIGNATURE', data: dataBase64, attached: false },
+          args: ['PKCS12', 'SIGNATURE', dataBase64, false],
         }));
       };
       ws.onmessage = (e) => {
@@ -20,9 +20,15 @@ class NCALayerClient {
         let r;
         try { r = JSON.parse(e.data); }
         catch (err) { ws.close(); return reject(new Error('Некорректный ответ NCALayer')); }
+        console.log('NCALayer response:', r);
         ws.close();
-        if (r.code === 'OK' && (r.responseObject || r.result)) resolve(r.responseObject || r.result);
-        else reject(new Error(r.message || 'Подписание отменено или произошла ошибка'));
+        const payload = r.responseObject || r.result;
+        if ((r.code === 'OK' || r.code === 200) && payload) {
+          resolve(typeof payload === 'string' ? payload : (payload.result || payload.data || payload));
+        } else {
+          const msg = r.message || r.errorCode || JSON.stringify(r);
+          reject(new Error('NCALayer: ' + msg));
+        }
       };
       ws.onerror = () => {
         clearTimeout(timer);
