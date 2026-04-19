@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container" style="max-width:600px;margin-top:3rem">
+  <h3>Профиль</h3>
+  <p><strong>Имя:</strong> {{ user.name }}</p>
+  <p><strong>Email:</strong> {{ user.email }}</p>
+  <p><strong>Договоров сохранено:</strong> {{ contracts_count }}</p>
+  <a href="{{ url_for('auth.logout') }}" class="btn btn-outline-secondary">Выйти</a>
+</div>
+{% endblock %}

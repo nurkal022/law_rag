@@ -25,6 +25,20 @@ app.config.from_object(Config)
 db_manager = DatabaseManager()
 db_manager.init_app(app)
 
+# Flask-Login
+from flask_login import LoginManager
+login_manager = LoginManager()
+login_manager.init_app(app)
+login_manager.login_view = 'auth.login'
+login_manager.login_message = 'Войдите, чтобы продолжить'
+
+
+@login_manager.user_loader
+def load_user(user_id):
+    from database.models import User
+    return User.query.get(int(user_id))
+
+
 # Глобальные переменные для ленивой загрузки RAG
 doc_processor = None
 retriever = None
@@ -141,9 +155,12 @@ def ensure_rag_initialized():
     return True
 
 
-# Регистрация admin blueprint (после определения всех shared функций)
+# Регистрация blueprints (после определения всех shared функций)
 from blueprints.admin import admin_bp
 app.register_blueprint(admin_bp)
+
+from blueprints.auth import auth_bp
+app.register_blueprint(auth_bp)
 
 # Expose shared objects to blueprint via current_app
 app.db_manager = db_manager
